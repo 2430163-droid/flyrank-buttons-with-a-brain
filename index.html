@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buttons with a Brain — Motion &amp; State Micro-interactions</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & SHARED COMPOSITOR-ONLY MOTION SYSTEM
+       ========================================================================== */
+    :root {
+      /* Palette — Calm Light Engineering Studio */
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+
+      /* Accent & Semantic Colors */
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --accent-soft: #EFF6FF;
+      --success: #059669;
+      --success-soft: #ECFDF5;
+      --error: #DC2626;
+      --error-hover: #B91C1C;
+      --error-soft: #FEF2F2;
+      --disabled-bg: #CBD5E1;
+      --disabled-text: #64748B;
+
+      /* Typography */
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+      /* Motion Tokens (Shared Across Both Buttons & System) */
+      --dur-press: 90ms;         /* Tactile immediate confirmation */
+      --dur-micro: 150ms;        /* Hover lift, focus ring, layer opacity */
+      --dur-exit: 140ms;         /* Snappy label exit, faster than entry */
+      --dur-enter: 240ms;        /* Decelerating entry that settles softly */
+      --dur-shake: 360ms;        /* Single damped horizontal error shake */
+      --dur-hold-success: 1800ms;/* Hold time before returning success -> idle */
+
+      /* Easing Curves */
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);      /* Crisp deceleration */
+      --ease-in: cubic-bezier(0.4, 0, 1, 1);           /* Accelerating exit */
+      --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);/* Subtle overshoot for checkmark pop only */
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Screen-reader only live region */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ==========================================================================
+       2. LAYOUT — QUIET ENGINEERING STUDIO CHROME
+       ========================================================================== */
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3.5rem;
+    }
+
+    .page-header {
+      margin-bottom: 1.75rem;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid #DBEAFE;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+      letter-spacing: 0.02em;
+    }
+
+    .page-header h1 {
+      margin: 0 0 0.45rem;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+
+    .page-header p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.96rem;
+      max-width: 68ch;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .card-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* ==========================================================================
+       3. DEMO STAGE — HERO BUTTONS
+       ========================================================================== */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+      padding: 1.75rem 1.25rem;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .btn-showcase {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 1.25rem 1rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .btn-meta {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+    }
+
+    .btn-role {
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .state-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      text-transform: lowercase;
+    }
+
+    .state-badge[data-badge-state="loading"] {
+      background: var(--accent-soft);
+      border-color: #BFDBFE;
+      color: var(--accent);
+    }
+
+    .state-badge[data-badge-state="success"] {
+      background: var(--success-soft);
+      border-color: #A7F3D0;
+      color: var(--success);
+    }
+
+    .state-badge[data-badge-state="error"] {
+      background: var(--error-soft);
+      border-color: #FECACA;
+      color: var(--error);
+    }
+
+    .state-badge[data-badge-state="disabled"] {
+      background: #F1F5F9;
+      border-color: #CBD5E1;
+      color: #64748B;
+    }
+
+    .btn-caption {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .stage-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .keyboard-tip {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .blocked-counter {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.65rem;
+      border-radius: 8px;
+      color: var(--text-primary);
+    }
+
+    .blocked-counter strong {
+      color: var(--accent);
+    }
+
+    /* ==========================================================================
+       4. THE COMPOSITOR-ONLY STATEFUL BUTTON (.brain-btn)
+          Strict rules: animate ONLY transform and opacity.
+          Zero width/height/padding/margin/top/left/box-shadow transitions.
+       ========================================================================== */
+    .brain-btn-wrap {
+      display: inline-block;
+      border-radius: 14px;
+      /* Outer wrapper handles hover lift & active press purely via transform */
+      transition: transform var(--dur-micro) var(--ease-out);
+      will-change: transform;
+    }
+
+    /* Subtle hover lift only when idle or error and not disabled */
+    .brain-btn-wrap:hover .brain-btn:not(:disabled):not([data-state="loading"]):not([data-state="success"]) {
+      /* Driven on wrapper using :has() fallback + JS hover class for wide support */
+    }
+    .brain-btn-wrap.is-hovered {
+      transform: translateY(-1px);
+    }
+    .brain-btn-wrap.is-pressed {
+      transform: scale(0.97);
+      transition-duration: var(--dur-press);
+    }
+    .brain-btn-wrap.is-disabled {
+      transform: none;
+    }
+
+    /* Busy nudge animation when spam-clicked while loading */
+    @keyframes busy-nudge {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(0.955); }
+      100% { transform: scale(1); }
+    }
+    .brain-btn-wrap.is-busy-nudge {
+      animation: busy-nudge 180ms var(--ease-out);
+    }
+
+    /* Damped single horizontal shake for error state */
+    @keyframes error-shake {
+      0%   { transform: translateX(0); }
+      18%  { transform: translateX(-7px); }
+      38%  { transform: translateX(6px); }
+      58%  { transform: translateX(-4px); }
+      78%  { transform: translateX(2px); }
+      100% { transform: translateX(0); }
+    }
+    .brain-btn-wrap.is-shaking {
+      animation: error-shake var(--dur-shake) var(--ease-out);
+    }
+
+    .brain-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      /* Stable fixed pill width/height prevents ALL sibling layout thrash */
+      width: 204px;
+      min-width: 204px;
+      height: 48px;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      cursor: pointer;
+      overflow: hidden;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .brain-btn:disabled {
+      cursor: not-allowed;
+      color: var(--disabled-text);
+    }
+
+    /* Stacked Surface Background Layers (opacity-only crossfade) */
+    .btn-bg {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--dur-micro) var(--ease-out);
+      will-change: opacity;
+    }
+
+    .btn-bg--idle     { background: var(--accent); }
+    .btn-bg--hover    { background: var(--accent-hover); }
+    .btn-bg--loading  { background: var(--accent-hover); }
+    .btn-bg--success  { background: var(--success); }
+    .btn-bg--error    { background: var(--error); }
+    .btn-bg--disabled { background: var(--disabled-bg); }
+
+    /* Idle surface always sits visible underneath */
+    .brain-btn[data-state="idle"] .btn-bg--idle { opacity: 1; }
+    .brain-btn[data-state="idle"]:hover .btn-bg--hover { opacity: 1; }
+
+    .brain-btn[data-state="loading"] .btn-bg--loading { opacity: 1; }
+    .brain-btn[data-state="success"] .btn-bg--success { opacity: 1; }
+    .brain-btn[data-state="error"] .btn-bg--error { opacity: 1; }
+    .brain-btn[data-state="disabled"] .btn-bg--disabled { opacity: 1; }
+
+    /* Separate subtle dark overlay on error hover via opacity */
+    .btn-bg--error-hover { background: var(--error-hover); }
+    .brain-btn[data-state="error"]:hover .btn-bg--error-hover { opacity: 1; }
+
+    /* Loading Shimmer Bar — strictly transform: translateX() */
+    .btn-shimmer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--dur-micro) var(--ease-out);
+      overflow: hidden;
+      border-radius: 12px;
+    }
+    .btn-shimmer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        105deg,
+        rgba(255, 255, 255, 0) 20%,
+        rgba(255, 255, 255, 0.22) 50%,
+        rgba(255, 255, 255, 0) 80%
+      );
+      transform: translateX(-100%);
+      will-change: transform;
+    }
+    .brain-btn[data-state="loading"] .btn-shimmer {
+      opacity: 1;
+    }
+    @keyframes shimmer-sweep {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .brain-btn[data-state="loading"] .btn-shimmer::after {
+      animation: shimmer-sweep 1150ms linear infinite;
+    }
+
+    /* Separate Focus-Visible Ring Layer (opacity + scale ONLY, no box-shadow) */
+    .btn-focus-ring {
+      position: absolute;
+      inset: -4px;
+      border-radius: 16px;
+      border: 2px solid var(--accent);
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.96);
+      transition:
+        opacity var(--dur-micro) var(--ease-out),
+        transform var(--dur-micro) var(--ease-out);
+      will-change: opacity, transform;
+    }
+    .brain-btn-wrap {
+      position: relative;
+    }
+    .brain-btn:focus-visible + .btn-focus-ring {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Stacked Content Slots — Single CSS Grid Cell */
+    .btn-slots {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      align-items: center;
+      justify-items: center;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .btn-slot {
+      grid-area: 1 / 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(10px);
+      /* Exit transition (snappy: 140ms ease-in) */
+      transition:
+        opacity var(--dur-exit) var(--ease-in),
+        transform var(--dur-exit) var(--ease-in);
+      will-change: opacity, transform;
+    }
+
+    /* Active slot enters smoothly (240ms ease-out) */
+    .brain-btn[data-state="idle"]     .btn-slot--idle,
+    .brain-btn[data-state="loading"]  .btn-slot--loading,
+    .brain-btn[data-state="success"]  .btn-slot--success,
+    .brain-btn[data-state="error"]    .btn-slot--error,
+    .brain-btn[data-state="disabled"] .btn-slot--disabled {
+      opacity: 1;
+      transform: translateY(0);
+      transition:
+        opacity var(--dur-enter) var(--ease-out),
+        transform var(--dur-enter) var(--ease-out);
+    }
+
+    /* Exiting slot slides gently upward so motion feels directional */
+    .btn-slot.is-exiting {
+      opacity: 0;
+      transform: translateY(-10px);
+      transition:
+        opacity var(--dur-exit) var(--ease-in),
+        transform var(--dur-exit) var(--ease-in);
+    }
+
+    /* Inline SVG Icons */
+    .btn-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    /* Spinner rotation */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .brain-btn[data-state="loading"] .icon-spinner {
+      animation: spin 750ms linear infinite;
+      transform-origin: center;
+    }
+
+    /* Checkmark spring pop on success entry */
+    .icon-check {
+      transform: scale(0.65);
+      opacity: 0;
+      transition:
+        transform var(--dur-enter) var(--ease-spring),
+        opacity var(--dur-micro) var(--ease-out);
+    }
+    .brain-btn[data-state="success"] .icon-check {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       5. REDUCED MOTION (OS preference OR Reviewer Toggle Switch)
+          Strips ALL spatial motion while preserving 100% of color, text, icon,
+          and ARIA feedback via crisp 100ms opacity crossfade.
+       ========================================================================== */
+    @keyframes gentle-pulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.45; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .brain-btn-wrap,
+      .brain-btn-wrap.is-hovered,
+      .brain-btn-wrap.is-pressed,
+      .brain-btn-wrap.is-busy-nudge,
+      .brain-btn-wrap.is-shaking {
+        transform: none !important;
+        animation: none !important;
+        transition: none !important;
+      }
+      .btn-slot,
+      .btn-slot.is-exiting {
+        transform: none !important;
+        transition: opacity 100ms linear !important;
+      }
+      .btn-focus-ring {
+        transform: none !important;
+        transition: opacity 100ms linear !important;
+      }
+      .btn-bg {
+        transition: opacity 100ms linear !important;
+      }
+      .btn-shimmer,
+      .btn-shimmer::after {
+        animation: none !important;
+        opacity: 0 !important;
+      }
+      .brain-btn[data-state="loading"] .icon-spinner {
+        animation: gentle-pulse 1200ms ease-in-out infinite !important;
+      }
+      .icon-check {
+        transform: none !important;
+        transition: opacity 100ms linear !important;
+      }
+    }
+
+    body[data-reduced-motion="true"] .brain-btn-wrap,
+    body[data-reduced-motion="true"] .brain-btn-wrap.is-hovered,
+    body[data-reduced-motion="true"] .brain-btn-wrap.is-pressed,
+    body[data-reduced-motion="true"] .brain-btn-wrap.is-busy-nudge,
+    body[data-reduced-motion="true"] .brain-btn-wrap.is-shaking {
+      transform: none !important;
+      animation: none !important;
+      transition: none !important;
+    }
+    body[data-reduced-motion="true"] .btn-slot,
+    body[data-reduced-motion="true"] .btn-slot.is-exiting {
+      transform: none !important;
+      transition: opacity 100ms linear !important;
+    }
+    body[data-reduced-motion="true"] .btn-focus-ring {
+      transform: none !important;
+      transition: opacity 100ms linear !important;
+    }
+    body[data-reduced-motion="true"] .btn-bg {
+      transition: opacity 100ms linear !important;
+    }
+    body[data-reduced-motion="true"] .btn-shimmer,
+    body[data-reduced-motion="true"] .btn-shimmer::after {
+      animation: none !important;
+      opacity: 0 !important;
+    }
+    body[data-reduced-motion="true"] .brain-btn[data-state="loading"] .icon-spinner {
+      animation: gentle-pulse 1200ms ease-in-out infinite !important;
+    }
+    body[data-reduced-motion="true"] .icon-check {
+      transform: none !important;
+      transition: opacity 100ms linear !important;
+    }
+
+    /* ==========================================================================
+       6. REVIEWER CONTROL PANEL
+       ========================================================================== */
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .control-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* Segmented mode control */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: transparent;
+      border: 0;
+      padding: 0.38rem 0.75rem;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: opacity var(--dur-micro) var(--ease-out);
+    }
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+    .seg-btn.is-active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .seg-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* Calm secondary action triggers */
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .ctrl-btn {
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      padding: 0.42rem 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-press) var(--ease-out);
+    }
+    .ctrl-btn:hover {
+      background: var(--bg-subtle);
+    }
+    .ctrl-btn:active {
+      transform: scale(0.98);
+    }
+    .ctrl-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .ctrl-btn--success {
+      color: var(--success);
+      border-color: #A7F3D0;
+      background: var(--success-soft);
+    }
+    .ctrl-btn--success:hover { background: #D1FAE5; }
+
+    .ctrl-btn--error {
+      color: var(--error);
+      border-color: #FECACA;
+      background: var(--error-soft);
+    }
+    .ctrl-btn--error:hover { background: #FEE2E2; }
+
+    /* Reduced motion toggle switch */
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      user-select: none;
+    }
+
+    .toggle-input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-track {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      background: #CBD5E1;
+      border-radius: 999px;
+      transition: opacity var(--dur-micro) var(--ease-out);
+    }
+    .toggle-track::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      background: #FFFFFF;
+      border-radius: 50%;
+      transform: translateX(0);
+      transition: transform var(--dur-micro) var(--ease-out);
+    }
+    .toggle-input:checked + .toggle-track {
+      background: var(--accent);
+    }
+    .toggle-input:checked + .toggle-track::after {
+      transform: translateX(18px);
+    }
+    .toggle-input:focus-visible + .toggle-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .divider {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 0;
+    }
+
+    /* ==========================================================================
+       7. LIVE TRANSITION EVENT LOG
+       ========================================================================== */
+    .log-box {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.55;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+      max-height: 195px;
+      overflow-y: auto;
+      color: var(--text-primary);
+    }
+
+    .log-empty {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .log-entry {
+      display: flex;
+      gap: 0.55rem;
+      padding: 0.18rem 0;
+      border-bottom: 1px dashed #E2E8F0;
+      flex-wrap: wrap;
+    }
+    .log-entry:last-child {
+      border-bottom: 0;
+    }
+
+    .log-time { color: var(--text-muted); }
+    .log-btn  { font-weight: 600; color: var(--text-primary); }
+    .log-msg  { color: var(--text-secondary); }
+    .log-msg--success { color: var(--success); font-weight: 600; }
+    .log-msg--error   { color: var(--error); font-weight: 600; }
+    .log-msg--warn    { color: #B45309; font-weight: 600; }
+
+    /* ==========================================================================
+       8. DURATION & EASING RATIONALE + TOKENS TABLE
+       ========================================================================== */
+    .rationale-copy {
+      margin: 0 0 1rem;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 600;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-primary);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .copy-feedback {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--success);
+      margin-left: 0.5rem;
+      opacity: 0;
+      transition: opacity var(--dur-micro) var(--ease-out);
+    }
+    .copy-feedback.is-visible {
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       9. FOOTER
+       ========================================================================== */
+    .page-footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 560px) {
+      .container {
+        padding: 1.5rem 0.9rem 2.5rem;
+      }
+      .card {
+        padding: 1.15rem;
+      }
+      .stage-grid {
+        padding: 1rem 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Accessible live status announcer -->
+  <div id="live-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <main class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <span class="eyebrow">FlyRank FE-AA1 · Week 6</span>
+      <h1>Buttons with a Brain</h1>
+      <p>
+        Two reusable buttons sharing one compositor-only motion system (<code>transform</code> and <code>opacity</code> only, zero layout thrash), full 7-state coverage, interruptible async logic, and strict <code>prefers-reduced-motion</code> support.
+      </p>
+    </header>
+
+    <!-- Hero Demo Stage -->
+    <section class="card" aria-label="Interactive button stage">
+      <div class="card-header">
+        <h2 class="card-title">Live State Stage</h2>
+        <span class="card-subtitle">idle · hover · focus-visible · active · loading · success · error · disabled</span>
+      </div>
+
+      <div class="stage-grid">
+        <!-- Primary Button: Send message -->
+        <div class="btn-showcase">
+          <div class="btn-meta">
+            <span class="btn-role">Primary · AI Chat</span>
+            <span class="state-badge" id="badge-send" data-badge-state="idle">idle</span>
+          </div>
+
+          <div class="brain-btn-wrap" id="wrap-send">
+            <button
+              type="button"
+              id="btn-send"
+              class="brain-btn"
+              data-state="idle"
+              aria-busy="false"
+            >
+              <!-- Opacity-layered surfaces -->
+              <span class="btn-bg btn-bg--idle" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--hover" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--loading" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--success" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--error" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--error-hover" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--disabled" aria-hidden="true"></span>
+              <span class="btn-shimmer" aria-hidden="true"></span>
+
+              <!-- Stacked grid-cell content slots -->
+              <span class="btn-slots">
+                <span class="btn-slot btn-slot--idle">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 2L11 13"></path>
+                    <path d="M22 2L15 22l-4-9-9-4 20-7z"></path>
+                  </svg>
+                  <span>Send message</span>
+                </span>
+                <span class="btn-slot btn-slot--loading">
+                  <svg class="btn-icon icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" opacity="0.28"></circle>
+                    <path d="M21 12a9 9 0 0 0-9-9"></path>
+                  </svg>
+                  <span>Sending...</span>
+                </span>
+                <span class="btn-slot btn-slot--success">
+                  <svg class="btn-icon icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 6L9 17l-5-5"></path>
+                  </svg>
+                  <span>Sent!</span>
+                </span>
+                <span class="btn-slot btn-slot--error">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span>Retry send</span>
+                </span>
+                <span class="btn-slot btn-slot--disabled">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                  <span>Unavailable</span>
+                </span>
+              </span>
+            </button>
+            <span class="btn-focus-ring" aria-hidden="true"></span>
+          </div>
+
+          <span class="btn-caption">Auto-resets after success · stays red until retried on error</span>
+        </div>
+
+        <!-- Secondary Button: Deploy build (System Proof) -->
+        <div class="btn-showcase">
+          <div class="btn-meta">
+            <span class="btn-role">Secondary · System Proof</span>
+            <span class="state-badge" id="badge-deploy" data-badge-state="idle">idle</span>
+          </div>
+
+          <div class="brain-btn-wrap" id="wrap-deploy">
+            <button
+              type="button"
+              id="btn-deploy"
+              class="brain-btn"
+              data-state="idle"
+              aria-busy="false"
+            >
+              <!-- Opacity-layered surfaces -->
+              <span class="btn-bg btn-bg--idle" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--hover" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--loading" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--success" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--error" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--error-hover" aria-hidden="true"></span>
+              <span class="btn-bg btn-bg--disabled" aria-hidden="true"></span>
+              <span class="btn-shimmer" aria-hidden="true"></span>
+
+              <!-- Stacked grid-cell content slots -->
+              <span class="btn-slots">
+                <span class="btn-slot btn-slot--idle">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Deploy build</span>
+                </span>
+                <span class="btn-slot btn-slot--loading">
+                  <svg class="btn-icon icon-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" opacity="0.28"></circle>
+                    <path d="M21 12a9 9 0 0 0-9-9"></path>
+                  </svg>
+                  <span>Deploying...</span>
+                </span>
+                <span class="btn-slot btn-slot--success">
+                  <svg class="btn-icon icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 6L9 17l-5-5"></path>
+                  </svg>
+                  <span>Deployed!</span>
+                </span>
+                <span class="btn-slot btn-slot--error">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span>Retry deploy</span>
+                </span>
+                <span class="btn-slot btn-slot--disabled">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                  </svg>
+                  <span>Locked</span>
+                </span>
+              </span>
+            </button>
+            <span class="btn-focus-ring" aria-hidden="true"></span>
+          </div>
+
+          <span class="btn-caption">Same <code>StatefulButton</code> class &amp; CSS tokens</span>
+        </div>
+      </div>
+
+      <div class="stage-footer-bar">
+        <span class="keyboard-tip">Press Tab to focus · Enter or Space to trigger</span>
+        <span class="blocked-counter">Duplicate clicks blocked: <strong id="blocked-count">0</strong></span>
+      </div>
+    </section>
+
+    <!-- Reviewer Demo Control Panel -->
+    <section class="card" aria-label="Reviewer demo controls">
+      <div class="card-header">
+        <h2 class="card-title">Reviewer Demo Controls</h2>
+        <span class="card-subtitle">Explicit triggers for success, failure, spam &amp; reduced motion</span>
+      </div>
+
+      <div class="controls-stack">
+        <div class="control-row">
+          <span class="control-label">Async Outcome Mode</span>
+          <div class="segmented" role="group" aria-label="Async outcome mode">
+            <button type="button" class="seg-btn is-active" data-mode="auto">Auto (20% Fail)</button>
+            <button type="button" class="seg-btn" data-mode="success">Force Success</button>
+            <button type="button" class="seg-btn" data-mode="error">Force Error</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="control-row">
+          <span class="control-label">Instant State Triggers</span>
+          <div class="action-group">
+            <button type="button" class="ctrl-btn ctrl-btn--success" id="ctrl-trigger-success">Trigger Success (Both)</button>
+            <button type="button" class="ctrl-btn ctrl-btn--error" id="ctrl-trigger-error">Trigger Error (Both)</button>
+            <button type="button" class="ctrl-btn" id="ctrl-spam">Spam Test (5x Rapid)</button>
+            <button type="button" class="ctrl-btn" id="ctrl-disable">Toggle Disabled</button>
+            <button type="button" class="ctrl-btn" id="ctrl-reset">Reset to Idle</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="control-row">
+          <label class="toggle-label" for="toggle-reduced-motion">
+            <input type="checkbox" class="toggle-input" id="toggle-reduced-motion" />
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span>Simulate <code>prefers-reduced-motion</code></span>
+          </label>
+          <span class="card-subtitle" id="motion-mode-status">Full motion active</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Transition Event Log -->
+    <section class="card" aria-label="Live transition event log">
+      <div class="card-header">
+        <h2 class="card-title">Live Transition Event Log</h2>
+        <button type="button" class="ctrl-btn" id="ctrl-clear-log">Clear log</button>
+      </div>
+      <div class="log-box" id="event-log" aria-live="off">
+        <div class="log-empty">Interact with either button or use the controls above to inspect transitions.</div>
+      </div>
+    </section>
+
+    <!-- On-Page Deliverable #2: Duration & Easing Rationale -->
+    <section class="card" aria-label="Duration and easing rationale">
+      <div class="card-header">
+        <h2 class="card-title">Duration &amp; Easing Rationale</h2>
+        <div>
+          <button type="button" class="ctrl-btn" id="ctrl-copy-readme">Copy Demo Info / README Note</button>
+          <span class="copy-feedback" id="copy-feedback">Copied!</span>
+        </div>
+      </div>
+
+      <p class="rationale-copy">
+        Every transition in this system uses only GPU-composited properties (<code>transform</code> and <code>opacity</code>) so state swaps never trigger browser layout thrash. Rather than animating <code>width</code> or <code>background-color</code>, each button keeps a stable 204px pill footprint, stacks semantic surface layers as opacity-only overlays, and places every label inside a single CSS grid cell. Exits run faster (<code>140ms</code>, accelerating <code>--ease-in</code>) than entrances (<code>240ms</code>, decelerating <code>--ease-out</code>) so departing copy clears decisively without dragging while arriving states settle smoothly. Error feedback uses a single damped <code>360ms</code> horizontal shake to register immediately without feeling frantic, while a subtle spring curve is reserved solely for the success checkmark pop. When <code>prefers-reduced-motion</code> is enabled, all spatial movement and shaking are stripped away—replacing them with a crisp <code>100ms</code> opacity crossfade and gentle spinner pulse—so color, label, icon, and screen-reader feedback remain 100% intact.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Value</th>
+              <th>Why</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">--dur-press</td>
+              <td class="mono">90ms</td>
+              <td>Tactile immediate press confirmation (<code>scale(0.97)</code>) that feels connected to the finger or key.</td>
+            </tr>
+            <tr>
+              <td class="mono">--dur-micro</td>
+              <td class="mono">150ms</td>
+              <td>Crisp hover lift, focus-visible ring, and stacked background surface opacity crossfade.</td>
+            </tr>
+            <tr>
+              <td class="mono">--dur-exit</td>
+              <td class="mono">140ms</td>
+              <td>Snappy label exit—intentionally faster than entry so the outgoing state gets out of the way cleanly.</td>
+            </tr>
+            <tr>
+              <td class="mono">--dur-enter</td>
+              <td class="mono">240ms</td>
+              <td>Decelerating entry that gives the new state time to register and settle softly without sluggishness.</td>
+            </tr>
+            <tr>
+              <td class="mono">--dur-shake</td>
+              <td class="mono">360ms</td>
+              <td>Single damped horizontal error shake (<code>-7px → 6px → -4px → 2px → 0</code>); skipped under reduced motion.</td>
+            </tr>
+            <tr>
+              <td class="mono">--dur-hold-success</td>
+              <td class="mono">1800ms</td>
+              <td>Holds confirmation long enough to read comfortably before automatically returning to idle.</td>
+            </tr>
+            <tr>
+              <td class="mono">--ease-out</td>
+              <td class="mono">cubic-bezier(0.22, 1, 0.36, 1)</td>
+              <td>Crisp deceleration curve for entrances, hover lifts, and settling transitions.</td>
+            </tr>
+            <tr>
+              <td class="mono">--ease-in</td>
+              <td class="mono">cubic-bezier(0.4, 0, 1, 1)</td>
+              <td>Accelerating exit curve so departing labels clear quickly.</td>
+            </tr>
+            <tr>
+              <td class="mono">--ease-spring</td>
+              <td class="mono">cubic-bezier(0.34, 1.32, 0.64, 1)</td>
+              <td>Subtle overshoot reserved strictly for the success checkmark pop.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      Krishna Agarwal · FlyRank Front-end AI Engineering (FE-AA1) · Zero-dependency HTML, CSS &amp; JS
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ======================================================================
+         GLOBAL DEMO STATE & HELPERS
+         ====================================================================== */
+      let asyncMode = "auto"; // "auto" | "success" | "error"
+      let blockedClicks = 0;
+
+      const announcer = document.getElementById("live-announcer");
+      const logEl = document.getElementById("event-log");
+      const blockedEl = document.getElementById("blocked-count");
+      const reducedToggle = document.getElementById("toggle-reduced-motion");
+      const motionStatus = document.getElementById("motion-mode-status");
+
+      // Sync initial toggle with OS prefers-reduced-motion media query
+      const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      function isReducedMotion() {
+        return document.body.getAttribute("data-reduced-motion") === "true" || mediaQuery.matches;
+      }
+
+      function updateMotionLabel() {
+        const reduced = isReducedMotion();
+        motionStatus.textContent = reduced ? "Reduced motion active (opacity only)" : "Full motion active";
+      }
+
+      if (mediaQuery.matches) {
+        reducedToggle.checked = true;
+        document.body.setAttribute("data-reduced-motion", "true");
+      } else {
+        document.body.setAttribute("data-reduced-motion", "false");
+      }
+      updateMotionLabel();
+
+      reducedToggle.addEventListener("change", () => {
+        document.body.setAttribute("data-reduced-motion", reducedToggle.checked ? "true" : "false");
+        updateMotionLabel();
+        addLog("System", `motion mode -> ${reducedToggle.checked ? "reduced" : "full"}`, "normal");
+      });
+
+      mediaQuery.addEventListener("change", (e) => {
+        reducedToggle.checked = e.matches;
+        document.body.setAttribute("data-reduced-motion", e.matches ? "true" : "false");
+        updateMotionLabel();
+      });
+
+      function announce(message) {
+        announcer.textContent = "";
+        window.requestAnimationFrame(() => {
+          announcer.textContent = message;
+        });
+      }
+
+      function formatTime() {
+        const d = new Date();
+        return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
+      }
+
+      function addLog(source, message, tone) {
+        const empty = logEl.querySelector(".log-empty");
+        if (empty) empty.remove();
+
+        const row = document.createElement("div");
+        row.className = "log-entry";
+
+        const timeSpan = document.createElement("span");
+        timeSpan.className = "log-time";
+        timeSpan.textContent = `[${formatTime()}]`;
+
+        const btnSpan = document.createElement("span");
+        btnSpan.className = "log-btn";
+        btnSpan.textContent = `${source}:`;
+
+        const msgSpan = document.createElement("span");
+        msgSpan.className = "log-msg" + (tone && tone !== "normal" ? ` log-msg--${tone}` : "");
+        msgSpan.textContent = message;
+
+        row.appendChild(timeSpan);
+        row.appendChild(btnSpan);
+        row.appendChild(msgSpan);
+
+        logEl.prepend(row);
+      }
+
+      /* ======================================================================
+         REUSABLE StatefulButton CLASS
+         Shared by both "Send message" and "Deploy build" to prove the system.
+         ====================================================================== */
+      class StatefulButton {
+        constructor({ name, buttonEl, wrapEl, badgeEl, labels }) {
+          this.name = name;
+          this.btn = buttonEl;
+          this.wrap = wrapEl;
+          this.badge = badgeEl;
+          this.labels = labels;
+
+          this.state = "idle";
+          this.runId = 0;
+          this.asyncTimer = null;
+          this.resetTimer = null;
+          this.exitTimer = null;
+          this.animTimer = null;
+
+          this._bindEvents();
+        }
+
+        _bindEvents() {
+          // Click handler with spam-click protection
+          this.btn.addEventListener("click", () => {
+            if (this.state === "disabled") return;
+            if (this.state === "loading") {
+              this._handleSpamClick();
+              return;
+            }
+            this.triggerRun(asyncMode);
+          });
+
+          // Compositor-only hover lift & active press on outer wrapper
+          this.btn.addEventListener("pointerenter", () => {
+            if (this.state !== "disabled") {
+              this.wrap.classList.add("is-hovered");
+            }
+          });
+          this.btn.addEventListener("pointerleave", () => {
+            this.wrap.classList.remove("is-hovered", "is-pressed");
+          });
+          this.btn.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0 || this.state === "disabled") return;
+            this.wrap.classList.add("is-pressed");
+          });
+          this.btn.addEventListener("pointerup", () => {
+            this.wrap.classList.remove("is-pressed");
+          });
+          this.btn.addEventListener("pointercancel", () => {
+            this.wrap.classList.remove("is-pressed");
+          });
+
+          // Keyboard active press feel for Space / Enter
+          this.btn.addEventListener("keydown", (e) => {
+            if ((e.key === " " || e.key === "Enter") && this.state !== "disabled") {
+              this.wrap.classList.add("is-pressed");
+            }
+          });
+          this.btn.addEventListener("keyup", () => {
+            this.wrap.classList.remove("is-pressed");
+          });
+        }
+
+        _clearTimers() {
+          if (this.asyncTimer) { clearTimeout(this.asyncTimer); this.asyncTimer = null; }
+          if (this.resetTimer) { clearTimeout(this.resetTimer); this.resetTimer = null; }
+          if (this.exitTimer)  { clearTimeout(this.exitTimer);  this.exitTimer = null; }
+        }
+
+        _handleSpamClick() {
+          blockedClicks += 1;
+          blockedEl.textContent = String(blockedClicks);
+
+          if (!isReducedMotion()) {
+            this.wrap.classList.remove("is-busy-nudge");
+            void this.wrap.offsetWidth; // Force reflow for re-triggering single animation
+            this.wrap.classList.add("is-busy-nudge");
+            clearTimeout(this.animTimer);
+            this.animTimer = setTimeout(() => {
+              this.wrap.classList.remove("is-busy-nudge");
+            }, 200);
+          }
+
+          addLog(this.name, `blocked duplicate click while loading (#${blockedClicks})`, "warn");
+        }
+
+        _triggerErrorShake() {
+          if (isReducedMotion()) return;
+          this.wrap.classList.remove("is-shaking");
+          void this.wrap.offsetWidth;
+          this.wrap.classList.add("is-shaking");
+          clearTimeout(this.animTimer);
+          this.animTimer = setTimeout(() => {
+            this.wrap.classList.remove("is-shaking");
+          }, 380);
+        }
+
+        setState(nextState, logDetail) {
+          const prevState = this.state;
+          if (prevState === nextState && !logDetail) return;
+
+          // Mark previous slot as exiting for smooth upward translateY exit
+          const prevSlot = this.btn.querySelector(`.btn-slot--${prevState}`);
+          if (prevSlot && prevState !== nextState) {
+            prevSlot.classList.add("is-exiting");
+            if (this.exitTimer) clearTimeout(this.exitTimer);
+            this.exitTimer = setTimeout(() => {
+              prevSlot.classList.remove("is-exiting");
+            }, 160);
+          }
+
+          this.state = nextState;
+          this.btn.setAttribute("data-state", nextState);
+          this.badge.setAttribute("data-badge-state", nextState);
+          this.badge.textContent = nextState;
+
+          // Accessibility state updates
+          this.btn.setAttribute("aria-busy", nextState === "loading" ? "true" : "false");
+          if (nextState === "disabled") {
+            this.btn.disabled = true;
+            this.btn.setAttribute("aria-disabled", "true");
+            this.wrap.classList.add("is-disabled");
+            this.wrap.classList.remove("is-hovered", "is-pressed");
+          } else {
+            this.btn.disabled = false;
+            this.btn.removeAttribute("aria-disabled");
+            this.wrap.classList.remove("is-disabled");
+          }
+
+          const motionTag = isReducedMotion() ? "reduced" : "full";
+          const tone = nextState === "success" ? "success" : nextState === "error" ? "error" : "normal";
+          const extra = logDetail ? ` (${logDetail}, ${motionTag})` : ` (${motionTag})`;
+          addLog(this.name, `${prevState} -> ${nextState}${extra}`, tone);
+
+          // Announce meaningful state changes to screen readers
+          if (this.labels[nextState]) {
+            announce(`${this.name}: ${this.labels[nextState]}`);
+          }
+        }
+
+        triggerRun(forcedOutcome) {
+          this._clearTimers();
+          const currentRunId = ++this.runId;
+          const mode = forcedOutcome || asyncMode;
+
+          let delay;
+          let shouldSucceed;
+
+          if (mode === "success") {
+            delay = 1000;
+            shouldSucceed = true;
+          } else if (mode === "error") {
+            delay = 1000;
+            shouldSucceed = false;
+          } else {
+            delay = Math.floor(850 + Math.random() * 1000);
+            shouldSucceed = Math.random() >= 0.2;
+          }
+
+          this.setState("loading", `async ${delay}ms`);
+
+          this.asyncTimer = setTimeout(() => {
+            if (currentRunId !== this.runId) return; // Ignore stale run
+            this.asyncTimer = null;
+
+            if (shouldSucceed) {
+              this.setState("success", `resolved in ${delay}ms`);
+              this.resetTimer = setTimeout(() => {
+                if (currentRunId !== this.runId) return;
+                this.setState("idle", "auto-reset");
+              }, 1800);
+            } else {
+              this.setState("error", `failed after ${delay}ms`);
+              this._triggerErrorShake();
+            }
+          }, delay);
+        }
+
+        toggleDisabled() {
+          if (this.state === "disabled") {
+            this.setState("idle", "re-enabled");
+          } else {
+            this._clearTimers();
+            this.runId += 1;
+            this.setState("disabled", "locked");
+          }
+        }
+
+        resetToIdle() {
+          this._clearTimers();
+          this.runId += 1;
+          this.wrap.classList.remove("is-shaking", "is-busy-nudge", "is-pressed");
+          if (this.state !== "idle") {
+            this.setState("idle", "reset");
+          }
+        }
+      }
+
+      /* ======================================================================
+         INSTANTIATE BOTH BUTTONS USING THE SAME CLASS
+         ====================================================================== */
+      const sendBtn = new StatefulButton({
+        name: "Send message",
+        buttonEl: document.getElementById("btn-send"),
+        wrapEl: document.getElementById("wrap-send"),
+        badgeEl: document.getElementById("badge-send"),
+        labels: {
+          idle: "Ready to send message",
+          loading: "Sending message",
+          success: "Message sent!",
+          error: "Send failed. Retry send.",
+          disabled: "Send message unavailable"
+        }
+      });
+
+      const deployBtn = new StatefulButton({
+        name: "Deploy build",
+        buttonEl: document.getElementById("btn-deploy"),
+        wrapEl: document.getElementById("wrap-deploy"),
+        badgeEl: document.getElementById("badge-deploy"),
+        labels: {
+          idle: "Ready to deploy build",
+          loading: "Deploying build",
+          success: "Build deployed!",
+          error: "Deployment failed. Retry deploy.",
+          disabled: "Deploy build locked"
+        }
+      });
+
+      const allButtons = [sendBtn, deployBtn];
+
+      /* ======================================================================
+         REVIEWER DEMO CONTROLS
+         ====================================================================== */
+      document.querySelectorAll(".seg-btn").forEach((seg) => {
+        seg.addEventListener("click", () => {
+          document.querySelectorAll(".seg-btn").forEach((s) => s.classList.remove("is-active"));
+          seg.classList.add("is-active");
+          asyncMode = seg.getAttribute("data-mode");
+          addLog("Mode", `set to "${seg.textContent.trim()}"`, "normal");
+        });
+      });
+
+      document.getElementById("ctrl-trigger-success").addEventListener("click", () => {
+        allButtons.forEach((b) => b.triggerRun("success"));
+      });
+
+      document.getElementById("ctrl-trigger-error").addEventListener("click", () => {
+        allButtons.forEach((b) => b.triggerRun("error"));
+      });
+
+      document.getElementById("ctrl-spam").addEventListener("click", () => {
+        if (sendBtn.state === "disabled") sendBtn.resetToIdle();
+        addLog("Spam Test", "firing 5 rapid clicks (80ms apart) on Send message", "warn");
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() => {
+            document.getElementById("btn-send").click();
+          }, i * 80);
+        }
+      });
+
+      document.getElementById("ctrl-disable").addEventListener("click", () => {
+        allButtons.forEach((b) => b.toggleDisabled());
+      });
+
+      document.getElementById("ctrl-reset").addEventListener("click", () => {
+        allButtons.forEach((b) => b.resetToIdle());
+      });
+
+      document.getElementById("ctrl-clear-log").addEventListener("click", () => {
+        logEl.innerHTML = '<div class="log-empty">Log cleared. Interact with either button to record transitions.</div>';
+      });
+
+      /* ======================================================================
+         COPY DEMO INFO / README NOTE (iFrame-safe fallback)
+         ====================================================================== */
+      const copyBtn = document.getElementById("ctrl-copy-readme");
+      const copyFeedback = document.getElementById("copy-feedback");
+
+      const readmeSummary = `## Duration & Easing Rationale (FE-AA1: Buttons with a Brain)
+
+Every transition animates only GPU-composited properties (\`transform\` and \`opacity\`) with zero layout thrash. Each button uses a fixed 204px pill footprint, opacity-layered surface backgrounds, and a single CSS grid cell for stacked labels.
+
+- **Press (\`90ms\`) & Micro (\`150ms\`):** Immediate tactile press confirmation (\`scale(0.97)\`), hover lift (\`translateY(-1px)\`), focus-visible ring, and background surface crossfades.
+- **Asymmetric Exit (\`140ms ease-in\`) vs. Entry (\`240ms ease-out\`):** Outgoing states clear quickly so departing labels never drag, while incoming states decelerate and settle softly.
+- **Error Shake (\`360ms\`):** A single damped horizontal \`translateX\` sequence (\`-7px -> 6px -> -4px -> 2px -> 0\`) registers failure clearly without feeling frantic; skipped completely under \`prefers-reduced-motion\`.
+- **Success Hold (\`1800ms\`) & Checkmark Spring:** Holds confirmation long enough to read comfortably before returning to idle, reserving subtle overshoot (\`cubic-bezier(0.34, 1.32, 0.64, 1)\`) strictly for the checkmark pop.
+- **Reduced Motion:** Strips all spatial movement, shimmer, and shaking while keeping 100% of color, icon, label, and ARIA live-region feedback intact via a crisp \`100ms\` opacity crossfade.`;
+
+      copyBtn.addEventListener("click", () => {
+        const temp = document.createElement("textarea");
+        temp.value = readmeSummary;
+        temp.setAttribute("readonly", "");
+        temp.style.position = "absolute";
+        temp.style.left = "-9999px";
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand("copy");
+          copyFeedback.classList.add("is-visible");
+          setTimeout(() => copyFeedback.classList.remove("is-visible"), 1800);
+          addLog("Clipboard", "copied README duration & easing rationale", "success");
+        } catch (err) {
+          addLog("Clipboard", "copy failed — please select text manually", "error");
+        }
+        document.body.removeChild(temp);
+      });
+    })();
+  </script>
+</body>
+</html>
